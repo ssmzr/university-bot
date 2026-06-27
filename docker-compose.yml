@@ -1,0 +1,39 @@
+version: "3.9"
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: botuser
+      POSTGRES_PASSWORD: botpassword
+      POSTGRES_DB: university_bot
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U botuser -d university_bot"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  bot:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      BOT_TOKEN: ${BOT_TOKEN}
+      DATABASE_URL: postgresql+asyncpg://botuser:botpassword@db:5432/university_bot
+      DATABASE_SYNC_URL: postgresql://botuser:botpassword@db:5432/university_bot
+      DEBUG: "false"
+      LOG_LEVEL: INFO
+      TIMEZONE: Asia/Tehran
+    volumes:
+      - .:/app
+    command: sh -c "alembic upgrade head && python main.py"
+
+volumes:
+  postgres_data:
