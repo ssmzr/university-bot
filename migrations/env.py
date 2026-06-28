@@ -60,11 +60,13 @@ def do_run_migrations(connection: Connection) -> None:
 
 async def run_async_migrations() -> None:
     """Run migrations using an async engine (then dispose it)."""
-    connectable = async_engine_from_config(
-        alembic_cfg.get_section(alembic_cfg.config_ini_section, {}),
-        prefix="sqlalchemy.",
-        poolclass=pool.NullPool,
-    )
+    async_url = os.getenv("DATABASE_URL", "").replace("postgresql://", "postgresql+asyncpg://")
+    if "+asyncpg" not in async_url:
+        async_url = async_url.replace("postgresql://", "postgresql+asyncpg://")
+    
+    from sqlalchemy.ext.asyncio import create_async_engine
+    connectable = create_async_engine(async_url, poolclass=pool.NullPool)
+    
     async with connectable.connect() as connection:
         await connection.run_sync(do_run_migrations)
     await connectable.dispose()
